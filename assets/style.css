@@ -165,3 +165,22 @@ button{font-family:inherit}
   .two{grid-template-columns:1fr 1fr;gap:11px}
   .two .field{margin-bottom:0}
 }
+
+/* ---------- category filters ---------- */
+.filters{
+  max-width:1080px;margin:0 auto;padding:14px 16px 4px;
+  display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;
+}
+.filters::-webkit-scrollbar{display:none}
+.fchip{
+  flex:0 0 auto;background:var(--card);border:1px solid rgba(255,255,255,.10);color:#e8e2d4;
+  border-radius:999px;padding:9px 16px;font-size:13.5px;cursor:pointer;transition:.15s;white-space:nowrap;
+}
+.fchip:hover{border-color:rgba(214,178,96,.45)}
+.fchip.on{background:linear-gradient(145deg,var(--gold2),var(--gold));color:#12161f;border-color:transparent;font-weight:700}
+.cat-head{
+  max-width:1080px;margin:0 auto;padding:22px 16px 0;display:flex;align-items:baseline;gap:10px;
+}
+.cat-head h2{margin:0;font-size:19px;font-weight:800;color:var(--gold2)}
+.cat-head span{font-size:12px;color:var(--muted)}
+.empty-store{max-width:1080px;margin:0 auto;padding:40px 16px;text-align:center;color:var(--muted)}
