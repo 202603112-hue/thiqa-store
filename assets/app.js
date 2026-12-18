@@ -1,8 +1,8 @@
-/* ثقة ستور — صفحة الطلب */
+/* ثقة ستور — صفحة الطلب (منتجات وأقسام من قاعدة البيانات) */
 (function () {
   'use strict';
 
-  var money = function (n) { return n.toLocaleString('ar-EG') + ' ج.م'; };
+  var money = function (n) { return (Math.round(Number(n) || 0)).toLocaleString('en-US') + ' ج.م'; };
 
   function el(tag, cls, html) {
     var e = document.createElement(tag);
@@ -11,47 +11,54 @@
     return e;
   }
 
+  function api(path) {
+    return fetch(window.SUPA.url + '/rest/v1/' + path, {
+      headers: { 'apikey': window.SUPA.key, 'Authorization': 'Bearer ' + window.SUPA.key }
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
   function shipFor(gov) {
-    var g = window.GOVS.filter(function (x) { return x.name === gov; })[0];
-    return g ? g.ship : null;
+    for (var i = 0; i < window.GOVS.length; i++) if (window.GOVS[i].name === gov) return window.GOVS[i].ship;
+    return null;
   }
 
   function buildProduct(p, index) {
     var sec = el('section', 'product');
     sec.id = p.slug;
+    sec.setAttribute('data-cat', p.category_slug || '');
 
-    /* head */
     var head = el('div', 'p-head');
     head.appendChild(el('h2', '', p.name));
-    if (p.badge) head.appendChild(el('span', 'p-badge', p.badge));
+    head.appendChild(el('span', 'p-badge', money(p.price)));
     sec.appendChild(head);
 
-    /* gallery */
+    var images = Array.isArray(p.images) ? p.images : [];
     var gal = el('div', 'gallery');
     var main = el('div', 'g-main');
     var mainImg = el('img');
-    mainImg.src = p.images[0];
+    mainImg.src = images[0] || '';
     mainImg.alt = p.name;
     mainImg.loading = index === 0 ? 'eager' : 'lazy';
     main.appendChild(mainImg);
-    var counter = el('span', 'g-count', '1 / ' + p.images.length);
+    var counter = el('span', 'g-count', '1 / ' + images.length);
     main.appendChild(counter);
     gal.appendChild(main);
 
     var thumbs = el('div', 'g-thumbs');
-    p.images.forEach(function (src, i) {
+    images.forEach(function (src, i) {
       var b = el('button');
       b.type = 'button';
       b.className = i === 0 ? 'on' : '';
       b.setAttribute('aria-label', 'صورة ' + (i + 1));
       var im = el('img');
-      im.src = src;
-      im.alt = p.name + ' ' + (i + 1);
-      im.loading = 'lazy';
+      im.src = src; im.alt = p.name + ' ' + (i + 1); im.loading = 'lazy';
       b.appendChild(im);
       b.addEventListener('click', function () {
         mainImg.src = src;
-        counter.textContent = (i + 1) + ' / ' + p.images.length;
+        counter.textContent = (i + 1) + ' / ' + images.length;
         Array.prototype.forEach.call(thumbs.children, function (c) { c.classList.remove('on'); });
         b.classList.add('on');
       });
@@ -60,46 +67,47 @@
     gal.appendChild(thumbs);
     sec.appendChild(gal);
 
-    /* info + form */
     var info = el('div', 'p-info');
     info.appendChild(el('div', 'price', '<b>' + money(p.price) + '</b><span>+ الشحن حسب المحافظة</span>'));
-    info.appendChild(el('p', 'p-desc', p.desc));
+    if (p.description) info.appendChild(el('p', 'p-desc', p.description));
 
-    /* colour chips */
     var state = { color: '', size: '' };
-    info.appendChild(el('div', 'opt-label', '<b>اللون</b>'));
-    var colors = el('div', 'chips');
-    p.colors.forEach(function (c) {
-      var b = el('button', 'chip');
-      b.type = 'button';
-      b.innerHTML = '<span class="sw" style="background:' + c.hex + '"></span>' + c.name;
-      b.addEventListener('click', function () {
-        state.color = c.name;
-        Array.prototype.forEach.call(colors.children, function (x) { x.classList.remove('on'); });
-        b.classList.add('on');
-        refresh();
-      });
-      colors.appendChild(b);
-    });
-    info.appendChild(colors);
+    var colors = Array.isArray(p.colors) ? p.colors : [];
+    var sizes = Array.isArray(p.sizes) ? p.sizes : [];
 
-    /* size chips */
-    info.appendChild(el('div', 'opt-label', '<b>المقاس</b>'));
-    var sizes = el('div', 'chips');
-    p.sizes.forEach(function (s) {
-      var b = el('button', 'chip', s);
-      b.type = 'button';
-      b.addEventListener('click', function () {
-        state.size = s;
-        Array.prototype.forEach.call(sizes.children, function (x) { x.classList.remove('on'); });
-        b.classList.add('on');
-        refresh();
+    if (colors.length) {
+      info.appendChild(el('div', 'opt-label', '<b>اللون</b>'));
+      var colorBox = el('div', 'chips');
+      colors.forEach(function (c) {
+        var b = el('button', 'chip');
+        b.type = 'button';
+        b.innerHTML = '<span class="sw" style="background:' + (c.hex || '#888') + '"></span>' + c.name;
+        b.addEventListener('click', function () {
+          state.color = c.name;
+          Array.prototype.forEach.call(colorBox.children, function (x) { x.classList.remove('on'); });
+          b.classList.add('on');
+        });
+        colorBox.appendChild(b);
       });
-      sizes.appendChild(b);
-    });
-    info.appendChild(sizes);
+      info.appendChild(colorBox);
+    }
 
-    /* form */
+    if (sizes.length) {
+      info.appendChild(el('div', 'opt-label', '<b>المقاس</b>'));
+      var sizeBox = el('div', 'chips');
+      sizes.forEach(function (s) {
+        var b = el('button', 'chip', s);
+        b.type = 'button';
+        b.addEventListener('click', function () {
+          state.size = s;
+          Array.prototype.forEach.call(sizeBox.children, function (x) { x.classList.remove('on'); });
+          b.classList.add('on');
+        });
+        sizeBox.appendChild(b);
+      });
+      info.appendChild(sizeBox);
+    }
+
     var form = el('form', 'form');
     form.setAttribute('novalidate', 'novalidate');
     form.innerHTML =
@@ -135,14 +143,11 @@
     function refresh() {
       var s = shipFor(govSel.value);
       shipEl.textContent = s === null ? '—' : money(s);
-      totalEl.textContent = money(p.price + (s || 0));
+      totalEl.textContent = money(Number(p.price) + (s || 0));
     }
     govSel.addEventListener('change', refresh);
 
-    function showErr(msg) {
-      errEl.textContent = msg;
-      errEl.classList.add('show');
-    }
+    function showErr(msg) { errEl.textContent = msg; errEl.classList.add('show'); }
 
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -158,8 +163,8 @@
       if (!/^01[0-9]{9}$/.test(phone)) { form.querySelector('input[name=phone]').closest('.field').classList.add('bad'); return showErr('رقم الموبايل لازم يبقى ١١ رقم ويبدأ بـ 01.'); }
       if (!gov) { govSel.closest('.field').classList.add('bad'); return showErr('اختار المحافظة عشان نحسب الشحن.'); }
       if (addr.length < 8) { form.querySelector('textarea[name=address]').closest('.field').classList.add('bad'); return showErr('اكتب العنوان بالتفصيل (المدينة والشارع ورقم العمارة).'); }
-      if (!state.color) return showErr('اختار اللون.');
-      if (!state.size) return showErr('اختار المقاس.');
+      if (colors.length && !state.color) return showErr('اختار اللون.');
+      if (sizes.length && !state.size) return showErr('اختار المقاس.');
 
       var ship = shipFor(gov);
       var body = {
@@ -169,13 +174,13 @@
         address: addr,
         product_slug: p.slug,
         product_name: p.name,
-        size: state.size,
-        color: state.color,
+        size: state.size || '-',
+        color: state.color || '-',
         quantity: 1,
-        unit_price: p.price,
-        commission: p.commission * 1,
+        unit_price: Number(p.price),
+        commission: Number(p.commission) || 0,
         shipping: ship,
-        total: p.price + ship
+        total: Number(p.price) + ship
       };
 
       var btn = form.querySelector('.submit');
@@ -198,7 +203,7 @@
           '<div class="tick">✓</div>' +
           '<h4>تم استلام طلبك</h4>' +
           '<p>هنكلمك على ' + phone + ' لتأكيد الطلب والشحن.</p>' +
-          '<span class="ord">' + p.name + ' · مقاس ' + state.size + ' · لون ' + state.color + '</span>';
+          '<span class="ord">' + p.name + (state.size ? ' · مقاس ' + state.size : '') + (state.color ? ' · لون ' + state.color : '') + '</span>';
         form.parentNode.insertBefore(done, form);
         form.style.display = 'none';
         done.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -215,15 +220,98 @@
     return sec;
   }
 
-  var host = document.getElementById('products');
-  window.PRODUCTS.forEach(function (p, i) {
-    host.appendChild(buildProduct(p, i));
-  });
+  /* ---------- render ---------- */
+  function render(cats, products) {
+    var host = document.getElementById('products');
+    host.innerHTML = '';
 
-  /* deep link: index.html?p=slug */
-  var q = new URLSearchParams(location.search).get('p');
-  if (q) {
-    var t = document.getElementById(q);
-    if (t) setTimeout(function () { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+    /* filter bar */
+    var bar = document.getElementById('filters');
+    bar.innerHTML = '';
+    var all = el('button', 'fchip on', 'الكل');
+    all.type = 'button';
+    bar.appendChild(all);
+    var chips = [all];
+
+    cats.forEach(function (c) {
+      var b = el('button', 'fchip', c.name);
+      b.type = 'button';
+      b.setAttribute('data-cat', c.slug);
+      bar.appendChild(b);
+      chips.push(b);
+    });
+
+    function applyFilter(slug) {
+      chips.forEach(function (ch) { ch.classList.toggle('on', (ch.getAttribute('data-cat') || '') === (slug || '')); });
+      Array.prototype.forEach.call(document.querySelectorAll('.product'), function (s) {
+        s.style.display = (!slug || s.getAttribute('data-cat') === slug) ? '' : 'none';
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('.cat-head'), function (h) {
+        h.style.display = (!slug || h.getAttribute('data-cat') === slug) ? '' : 'none';
+      });
+    }
+
+    all.addEventListener('click', function () { applyFilter(''); });
+    cats.forEach(function (c, i) {
+      chips[i + 1].addEventListener('click', function () { applyFilter(c.slug); });
+    });
+
+    /* group products by category */
+    var bySlug = {};
+    cats.forEach(function (c) { bySlug[c.slug] = { cat: c, items: [] }; });
+    var orphan = { cat: { name: 'منتجات تانية', slug: '__other' }, items: [] };
+
+    products.forEach(function (p) {
+      var g = bySlug[p.category_slug];
+      if (g) g.items.push(p); else orphan.items.push(p);
+    });
+
+    var idx = 0;
+    cats.forEach(function (c) {
+      var g = bySlug[c.slug];
+      if (!g.items.length) return;
+      var h = el('div', 'cat-head');
+      h.setAttribute('data-cat', c.slug);
+      h.innerHTML = '<h2>' + c.name + '</h2><span>' + g.items.length + ' منتج</span>';
+      host.appendChild(h);
+      g.items.forEach(function (p) { host.appendChild(buildProduct(p, idx++)); });
+    });
+
+    if (orphan.items.length) {
+      var h2 = el('div', 'cat-head');
+      h2.setAttribute('data-cat', '__other');
+      h2.innerHTML = '<h2>منتجات تانية</h2><span>' + orphan.items.length + ' منتج</span>';
+      host.appendChild(h2);
+      orphan.items.forEach(function (p) { host.appendChild(buildProduct(p, idx++)); });
+    }
+
+    if (!products.length) {
+      host.innerHTML = '<div class="empty-store">مفيش منتجات معروضة دلوقتي.</div>';
+    }
+
+    /* deep link ?p=slug or ?cat=slug */
+    var qs = new URLSearchParams(location.search);
+    var pc = qs.get('cat');
+    if (pc) applyFilter(pc);
+    var pp = qs.get('p');
+    if (pp) {
+      var t = document.getElementById(pp);
+      if (t) setTimeout(function () { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
+    }
   }
+
+  function fail(msg) {
+    var host = document.getElementById('products');
+    host.innerHTML = '<div class="empty-store">' + msg + '</div>';
+  }
+
+  Promise.all([
+    api('thiqa_categories?select=name,slug,sort&order=sort.asc'),
+    api('thiqa_products?select=slug,name,price,commission,description,colors,sizes,images,category_slug,sort&active=eq.true&order=sort.asc')
+  ]).then(function (res) {
+    render(res[0], res[1]);
+  }).catch(function (e) {
+    if (window.console) console.error(e);
+    fail('مش قادرين نحمّل المنتجات دلوقتي. جرّب تحدّث الصفحة.');
+  });
 })();
