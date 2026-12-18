@@ -187,20 +187,17 @@
           'apikey': window.SUPA.key,
           'Authorization': 'Bearer ' + window.SUPA.key,
           'Content-Type': 'application/json',
-          'Prefer': 'return=representation'
+          'Prefer': 'return=minimal'
         },
         body: JSON.stringify(body)
       }).then(function (r) {
         if (!r.ok) return r.text().then(function (t) { throw new Error(t); });
-        return r.json();
-      }).then(function (rows) {
-        var id = rows && rows[0] && rows[0].id ? String(rows[0].id).slice(0, 8).toUpperCase() : '';
         var done = el('div', 'done show');
         done.innerHTML =
           '<div class="tick">✓</div>' +
           '<h4>تم استلام طلبك</h4>' +
           '<p>هنكلمك على ' + phone + ' لتأكيد الطلب والشحن.</p>' +
-          (id ? '<span class="ord">رقم الطلب: ' + id + '</span>' : '');
+          '<span class="ord">' + p.name + ' · مقاس ' + state.size + ' · لون ' + state.color + '</span>';
         form.parentNode.insertBefore(done, form);
         form.style.display = 'none';
         done.scrollIntoView({ behavior: 'smooth', block: 'center' });
