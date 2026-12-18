@@ -232,9 +232,16 @@
     tip.innerHTML = '<b>' + name + '</b><br><span class="num">' + d.count + '</span> طلب · <span class="num">' + money(d.money) + '</span> ج.م';
     var r = pathEl.getBoundingClientRect();
     var host = mapBox.parentNode.getBoundingClientRect();
-    tip.style.left = (r.left - host.left + r.width / 2) + 'px';
-    tip.style.top = (r.top - host.top + 6) + 'px';
+    var left = r.left - host.left + r.width / 2;
+    var top = r.top - host.top + 6;
     tip.hidden = false;
+    var tw = tip.offsetWidth || 140;
+    var th = tip.offsetHeight || 44;
+    var maxLeft = host.width - tw / 2 - 6;
+    left = Math.max(tw / 2 + 6, Math.min(left, maxLeft));
+    if (top - th < 4) top = r.bottom - host.top + th + 8;   /* not enough room above: show below */
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
   }
   function hideTip() { if (tip) tip.hidden = true; }
 
