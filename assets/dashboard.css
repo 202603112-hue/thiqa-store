@@ -106,3 +106,8 @@ body.dash{padding-bottom:30px}
 .order.st-delivered{border-color:rgba(63,191,127,.45)}
 .order.st-returned,.order.st-cancelled{opacity:.65}
 .order.st-confirmed{border-color:rgba(214,178,96,.4)}
+
+/* numbers: always LTR with western digits so 1,020 can't read as 1,200 */
+.num{direction:ltr;unicode-bidi:isolate;display:inline-block;font-variant-numeric:tabular-nums}
+.kpi-v{direction:ltr;unicode-bidi:isolate}
+.o-total{direction:ltr;unicode-bidi:isolate}
