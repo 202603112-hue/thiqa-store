@@ -35,6 +35,7 @@ window.PRODUCTS = [
     slug: 'tracksuit',
     name: 'ترنج بوكس فيت وايد ليج',
     price: 940,
+    commission: 120,
     badge: 'الأكثر طلبًا',
     desc: 'بوكس فيت واسع ومريح، كابيشو شتوي ميلتون قطن. للخروجة والتمرين.',
     colors: [
@@ -49,6 +50,7 @@ window.PRODUCTS = [
     slug: 'baji',
     name: 'شروال باجي بنزات جيب مكستر',
     price: 600,
+    commission: 120,
     badge: '',
     desc: 'خامة سوفت نايلون مكستر مستورد، بجيوب بنزات.',
     colors: [
@@ -65,6 +67,7 @@ window.PRODUCTS = [
     slug: 'soft',
     name: 'شروال سوفت جيب معدن',
     price: 570,
+    commission: 110,
     badge: '',
     desc: 'خامة سوفت مريحة، جيب بسحاب معدني.',
     colors: [
@@ -81,6 +84,7 @@ window.PRODUCTS = [
     slug: 'wide',
     name: 'شروال وايد ليج بنزات',
     price: 560,
+    commission: 110,
     badge: '',
     desc: 'وايد ليج واسع بجيوب بنزات، مريح في اللبس.',
     colors: [
