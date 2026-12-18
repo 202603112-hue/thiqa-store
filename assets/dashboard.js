@@ -60,9 +60,11 @@
       if (r.data && r.data.session) start(); else showLogin();
     });
   }
-  sb.auth.onAuthStateChange(function (evt, session) {
-    if (session) start(); else showLogin();
-  });
+  if (!window.DEMO_ORDERS) {
+    sb.auth.onAuthStateChange(function (evt, session) {
+      if (session) start(); else showLogin();
+    });
+  }
 
   function showLogin() {
     loginBox.hidden = false;
