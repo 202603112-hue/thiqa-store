@@ -251,7 +251,7 @@
       div.className = 'order st-' + (o.status || 'new') + (o.id === newId ? ' new' : '');
       var when = new Date(o.created_at);
       var hh = String(when.getHours()).padStart(2, '0') + ':' + String(when.getMinutes()).padStart(2, '0');
-      var day = isToday(o.created_at) ? 'النهارده ' + hh : when.toLocaleDateString('ar-EG') + ' ' + hh;
+      var day = (isToday(o.created_at) ? 'النهارده ' : when.toLocaleDateString('en-GB') + ' ') + '<span class="num">' + hh + '</span>';
 
       var opts = STATUS.map(function (s) {
         return '<option value="' + s.v + '"' + ((o.status || 'new') === s.v ? ' selected' : '') + '>' + s.t + '</option>';
@@ -260,7 +260,7 @@
       div.innerHTML =
         '<div class="o-name">' + esc(o.customer_name) + '</div>' +
         '<div class="o-total"><span class="num">' + money(o.total) + '</span> ج.م</div>' +
-        '<div class="o-meta">' + esc(o.phone) + ' · ' + esc(o.governorate) + ' · ' + day + '</div>' +
+        '<div class="o-meta"><span class="num">' + esc(o.phone) + '</span> · ' + esc(o.governorate) + ' · ' + day + '</div>' +
         '<div class="o-line">' +
           '<span class="tag">' + esc(o.product_name) + '</span>' +
           '<span>مقاس: ' + esc(o.size) + '</span>' +
