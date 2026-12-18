@@ -7,8 +7,20 @@
   var byGov = {};
   var maxGov = 1;
 
+  var STATUS = [
+    { v: 'new', t: 'جديد' },
+    { v: 'confirmed', t: 'مؤكد' },
+    { v: 'delivered', t: 'اتسلّم' },
+    { v: 'returned', t: 'مرتجع' },
+    { v: 'cancelled', t: 'ملغي' }
+  ];
+  function statusLabel(v) {
+    for (var i = 0; i < STATUS.length; i++) if (STATUS[i].v === v) return STATUS[i].t;
+    return 'جديد';
+  }
+
   var $ = function (id) { return document.getElementById(id); };
-  var money = function (n) { return Math.round(n).toLocaleString('ar-EG'); };
+  var money = function (n) { return Math.round(Number(n) || 0).toLocaleString('ar-EG'); };
 
   /* ---------- auth ---------- */
   var loginBox = $('login'), app = $('app'), signoutBtn = $('signout');
@@ -42,13 +54,10 @@
   });
 
   sb.auth.getSession().then(function (r) {
-    if (r.data && r.data.session) start();
-    else showLogin();
+    if (r.data && r.data.session) start(); else showLogin();
   });
-
   sb.auth.onAuthStateChange(function (evt, session) {
-    if (session) start();
-    else showLogin();
+    if (session) start(); else showLogin();
   });
 
   function showLogin() {
@@ -69,7 +78,7 @@
   /* ---------- data ---------- */
   function load() {
     sb.from('thiqa_orders')
-      .select('id,created_at,customer_name,phone,governorate,address,product_name,size,color,quantity,unit_price,shipping,total,status')
+      .select('id,created_at,customer_name,phone,governorate,address,product_name,size,color,quantity,unit_price,shipping,total,commission,status')
       .order('created_at', { ascending: false })
       .limit(300)
       .then(function (res) {
@@ -84,46 +93,64 @@
 
   function subscribe() {
     sb.channel('thiqa-orders-live')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'thiqa_orders' }, function (payload) {
-        var row = payload.new;
-        orders.unshift(row);
-        renderAll(row.id);
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'thiqa_orders' }, function (payload) {
+        if (payload.eventType === 'INSERT') {
+          orders.unshift(payload.new);
+          renderAll(payload.new.id);
+        } else {
+          load();
+        }
       })
       .subscribe();
   }
 
   function isToday(iso) {
-    var d = new Date(iso);
-    var n = new Date();
+    var d = new Date(iso), n = new Date();
     return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
   }
 
   function renderAll(newId) {
     var total = 0, today = 0, todayCount = 0;
+    var earned = 0, pending = 0, deliveredCount = 0, pendingCount = 0;
     byGov = {};
+
     orders.forEach(function (o) {
       var t = Number(o.total) || 0;
+      var c = Number(o.commission) || 0;
       total += t;
       if (isToday(o.created_at)) { today += t; todayCount++; }
+
+      if (o.status === 'delivered') { earned += c; deliveredCount++; }
+      else if (o.status === 'new' || o.status === 'confirmed' || !o.status) { pending += c; pendingCount++; }
+
       var g = o.governorate || 'غير محدد';
       if (!byGov[g]) byGov[g] = { count: 0, money: 0 };
       byGov[g].count++;
       byGov[g].money += t;
     });
-    var count = orders.length;
-    var avg = count ? total / count : 0;
 
+    var count = orders.length;
     animateTo($('k-total'), total);
     animateTo($('k-today'), today);
-    animateTo($('k-avg'), avg);
+    animateTo($('k-comm-earned'), earned);
+    animateTo($('k-comm-pending'), pending);
     $('k-count').textContent = count + ' طلب';
     $('k-today-count').textContent = todayCount + ' طلب النهارده';
+    $('k-delivered-count').textContent = deliveredCount + ' طلب متسلم';
+    $('k-pending-count').textContent = pendingCount + ' طلب لسه';
 
     if (count) {
+      $('k-avg').textContent = 'متوسط الطلب ' + money(total / count) + ' ج.م';
       var last = orders[0];
-      $('k-last').textContent = money(last.total) + ' ج.م';
-      $('k-last-gov').textContent = (last.governorate || '') + ' · ' + (last.product_name || '');
-      if (newId) { $('k-total').closest('.kpi').classList.add('bump'); setTimeout(function () { $('k-total').closest('.kpi').classList.remove('bump'); }, 650); }
+      $('k-last').textContent = 'آخر طلب: ' + money(last.total) + ' ج.م · ' + (last.governorate || '') + ' · ' + statusLabel(last.status);
+      if (newId) {
+        var kp = $('k-total').closest('.kpi');
+        kp.classList.add('bump');
+        setTimeout(function () { kp.classList.remove('bump'); }, 650);
+      }
+    } else {
+      $('k-avg').textContent = '';
+      $('k-last').textContent = '';
     }
 
     paintMap();
@@ -131,7 +158,6 @@
     $('list-count').textContent = count ? count + ' طلب' : '';
   }
 
-  /* number count-up */
   function animateTo(node, value) {
     var from = Number(node.dataset.v || 0);
     node.dataset.v = value;
@@ -177,8 +203,7 @@
       p.classList.remove('l1', 'l2', 'l3', 'l4', 'hot');
       if (d && d.count) {
         var r = d.count / maxGov;
-        var lvl = r > 0.75 ? 'l4' : r > 0.45 ? 'l3' : r > 0.2 ? 'l2' : 'l1';
-        p.classList.add(lvl);
+        p.classList.add(r > 0.75 ? 'l4' : r > 0.45 ? 'l3' : r > 0.2 ? 'l2' : 'l1');
         if (d.count === maxGov) p.classList.add('hot');
       }
       var t = p.querySelector('title');
@@ -197,7 +222,7 @@
   }
   function hideTip() { if (tip) tip.hidden = true; }
 
-  /* ---------- orders list ---------- */
+  /* ---------- orders ---------- */
   function renderOrders(newId) {
     var host = $('orders');
     if (!orders.length) {
@@ -207,10 +232,15 @@
     host.innerHTML = '';
     orders.forEach(function (o) {
       var div = document.createElement('div');
-      div.className = 'order' + (o.id === newId ? ' new' : '');
+      div.className = 'order st-' + (o.status || 'new') + (o.id === newId ? ' new' : '');
       var when = new Date(o.created_at);
       var hh = String(when.getHours()).padStart(2, '0') + ':' + String(when.getMinutes()).padStart(2, '0');
       var day = isToday(o.created_at) ? 'النهارده ' + hh : when.toLocaleDateString('ar-EG') + ' ' + hh;
+
+      var opts = STATUS.map(function (s) {
+        return '<option value="' + s.v + '"' + ((o.status || 'new') === s.v ? ' selected' : '') + '>' + s.t + '</option>';
+      }).join('');
+
       div.innerHTML =
         '<div class="o-name">' + esc(o.customer_name) + '</div>' +
         '<div class="o-total">' + money(o.total) + ' ج.م</div>' +
@@ -220,9 +250,34 @@
           '<span>مقاس: ' + esc(o.size) + '</span>' +
           '<span>لون: ' + esc(o.color) + '</span>' +
           '<span>شحن: ' + money(o.shipping) + ' ج.م</span>' +
-          '<span>المنتج: ' + money(o.unit_price) + ' ج.م</span>' +
+          '<span class="o-comm">عمولتك: ' + money(o.commission) + ' ج.م</span>' +
         '</div>' +
-        '<div class="o-addr">' + esc(o.address) + '</div>';
+        '<div class="o-addr">' + esc(o.address) + '</div>' +
+        '<div class="o-actions">' +
+          '<select class="st-sel" aria-label="حالة الطلب">' + opts + '</select>' +
+          '<button class="del" type="button" aria-label="امسح الطلب">امسح</button>' +
+        '</div>';
+
+      div.querySelector('.st-sel').addEventListener('change', function (ev) {
+        var v = ev.target.value;
+        var row = orders.filter(function (x) { return x.id === o.id; })[0];
+        if (row) row.status = v;
+        ev.target.closest('.order').className = 'order st-' + v;
+        renderAll();
+        sb.from('thiqa_orders').update({ status: v }).eq('id', o.id).then(function (res) {
+          if (res.error) alert('مش قادرين نغيّر الحالة: ' + res.error.message);
+        });
+      });
+
+      div.querySelector('.del').addEventListener('click', function () {
+        if (!confirm('تمسح طلب ' + o.customer_name + ' نهائي؟')) return;
+        sb.from('thiqa_orders').delete().eq('id', o.id).then(function (res) {
+          if (res.error) return alert('مش قادرين نمسح: ' + res.error.message);
+          orders = orders.filter(function (x) { return x.id !== o.id; });
+          renderAll();
+        });
+      });
+
       host.appendChild(div);
     });
   }
