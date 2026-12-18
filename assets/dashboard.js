@@ -20,7 +20,7 @@
   }
 
   var $ = function (id) { return document.getElementById(id); };
-  var money = function (n) { return Math.round(Number(n) || 0).toLocaleString('ar-EG'); };
+  var money = function (n) { return Math.round(Number(n) || 0).toLocaleString('en-US'); };
 
   /* ---------- auth ---------- */
   var loginBox = $('login'), app = $('app'), signoutBtn = $('signout');
@@ -53,9 +53,13 @@
     sb.auth.signOut().then(function () { location.reload(); });
   });
 
-  sb.auth.getSession().then(function (r) {
-    if (r.data && r.data.session) start(); else showLogin();
-  });
+  if (window.DEMO_ORDERS) {
+    start();
+  } else {
+    sb.auth.getSession().then(function (r) {
+      if (r.data && r.data.session) start(); else showLogin();
+    });
+  }
   sb.auth.onAuthStateChange(function (evt, session) {
     if (session) start(); else showLogin();
   });
@@ -77,6 +81,7 @@
 
   /* ---------- data ---------- */
   function load() {
+    if (window.DEMO_ORDERS) { orders = window.DEMO_ORDERS.slice(); renderAll(); return; }
     sb.from('thiqa_orders')
       .select('id,created_at,customer_name,phone,governorate,address,product_name,size,color,quantity,unit_price,shipping,total,commission,status')
       .order('created_at', { ascending: false })
@@ -92,6 +97,7 @@
   }
 
   function subscribe() {
+    if (window.DEMO_ORDERS) return;
     sb.channel('thiqa-orders-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'thiqa_orders' }, function (payload) {
         if (payload.eventType === 'INSERT') {
@@ -140,9 +146,9 @@
     $('k-pending-count').textContent = pendingCount + ' طلب لسه';
 
     if (count) {
-      $('k-avg').textContent = 'متوسط الطلب ' + money(total / count) + ' ج.م';
+      $('k-avg').innerHTML = 'متوسط الطلب <span class="num">' + money(total / count) + '</span> ج.م';
       var last = orders[0];
-      $('k-last').textContent = 'آخر طلب: ' + money(last.total) + ' ج.م · ' + (last.governorate || '') + ' · ' + statusLabel(last.status);
+      $('k-last').innerHTML = 'آخر طلب: <span class="num">' + money(last.total) + '</span> ج.م · ' + esc(last.governorate || '') + ' · ' + statusLabel(last.status);
       if (newId) {
         var kp = $('k-total').closest('.kpi');
         kp.classList.add('bump');
@@ -193,13 +199,19 @@
     document.addEventListener('click', function () { hideTip(); });
   }
 
+  function norm(s) {
+    return String(s || '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, '').trim();
+  }
+
   function paintMap() {
     if (!mapBox) return;
+    var byNorm = {};
+    Object.keys(byGov).forEach(function (g) { byNorm[norm(g)] = byGov[g]; });
     maxGov = 1;
     Object.keys(byGov).forEach(function (g) { if (byGov[g].count > maxGov) maxGov = byGov[g].count; });
     Array.prototype.forEach.call(mapBox.querySelectorAll('path'), function (p) {
       var name = p.getAttribute('data-gov');
-      var d = byGov[name];
+      var d = byGov[name] || byNorm[norm(name)];
       p.classList.remove('l1', 'l2', 'l3', 'l4', 'hot');
       if (d && d.count) {
         var r = d.count / maxGov;
@@ -212,8 +224,10 @@
   }
 
   function showTip(pathEl, name) {
-    var d = byGov[name] || { count: 0, money: 0 };
-    tip.innerHTML = '<b>' + name + '</b><br>' + d.count + ' طلب · ' + money(d.money) + ' ج.م';
+    var d = byGov[name];
+    if (!d) { for (var k in byGov) { if (norm(k) === norm(name)) { d = byGov[k]; break; } } }
+    d = d || { count: 0, money: 0 };
+    tip.innerHTML = '<b>' + name + '</b><br><span class="num">' + d.count + '</span> طلب · <span class="num">' + money(d.money) + '</span> ج.م';
     var r = pathEl.getBoundingClientRect();
     var host = mapBox.parentNode.getBoundingClientRect();
     tip.style.left = (r.left - host.left + r.width / 2) + 'px';
@@ -243,14 +257,14 @@
 
       div.innerHTML =
         '<div class="o-name">' + esc(o.customer_name) + '</div>' +
-        '<div class="o-total">' + money(o.total) + ' ج.م</div>' +
+        '<div class="o-total"><span class="num">' + money(o.total) + '</span> ج.م</div>' +
         '<div class="o-meta">' + esc(o.phone) + ' · ' + esc(o.governorate) + ' · ' + day + '</div>' +
         '<div class="o-line">' +
           '<span class="tag">' + esc(o.product_name) + '</span>' +
           '<span>مقاس: ' + esc(o.size) + '</span>' +
           '<span>لون: ' + esc(o.color) + '</span>' +
-          '<span>شحن: ' + money(o.shipping) + ' ج.م</span>' +
-          '<span class="o-comm">عمولتك: ' + money(o.commission) + ' ج.م</span>' +
+          '<span>شحن: <span class="num">' + money(o.shipping) + '</span> ج.م</span>' +
+          '<span class="o-comm">عمولتك: <span class="num">' + money(o.commission) + '</span> ج.م</span>' +
         '</div>' +
         '<div class="o-addr">' + esc(o.address) + '</div>' +
         '<div class="o-actions">' +
