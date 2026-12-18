@@ -233,15 +233,15 @@
     var r = pathEl.getBoundingClientRect();
     var host = mapBox.parentNode.getBoundingClientRect();
     var left = r.left - host.left + r.width / 2;
-    var top = r.top - host.top + 6;
     tip.hidden = false;
     var tw = tip.offsetWidth || 140;
     var th = tip.offsetHeight || 44;
     var maxLeft = host.width - tw / 2 - 6;
     left = Math.max(tw / 2 + 6, Math.min(left, maxLeft));
-    if (top - th < 4) top = r.bottom - host.top + th + 8;   /* not enough room above: show below */
+    var top = r.top - host.top - th - 6;          /* above the governorate */
+    if (top < 4) top = r.bottom - host.top + 8;   /* no room above: below it */
     tip.style.left = left + 'px';
-    tip.style.top = top + 'px';
+    tip.style.top = Math.max(4, top) + 'px';
   }
   function hideTip() { if (tip) tip.hidden = true; }
 
