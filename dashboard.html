@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
-<link rel="stylesheet" href="assets/dashboard.css?v=8">
+<link rel="stylesheet" href="assets/dashboard.css?v=9">
 </head>
 <body class="dash">
 
@@ -74,6 +74,27 @@
 
   <section class="panel">
     <div class="panel-head">
+      <h2>الأقسام</h2>
+      <span class="muted" id="cat-count"></span>
+    </div>
+    <form class="cat-add" id="cat-add">
+      <input id="cat-name" type="text" placeholder="اسم القسم الجديد (مثال: أحذية، إكسسوارات)" autocomplete="off">
+      <button type="submit">أضف قسم</button>
+    </form>
+    <div class="cat-list" id="cat-list"></div>
+    <div class="err-msg" id="cat-msg"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>المنتجات وأقسامها</h2>
+      <span class="muted">غيّر قسم أي منتج من القائمة</span>
+    </div>
+    <div class="prod-list" id="prod-list"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
       <h2>خريطة المحافظات</h2>
       <span class="live" id="live-dot"><i></i> لايف</span>
     </div>
@@ -96,6 +117,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="assets/data.js"></script>
 <script src="assets/map.js"></script>
-<script src="assets/dashboard.js?v=8"></script>
+<script src="assets/dashboard.js?v=9"></script>
 </body>
 </html>
