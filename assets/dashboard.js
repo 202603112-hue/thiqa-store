@@ -78,6 +78,7 @@
     signoutBtn.hidden = false;
     buildMap();
     load();
+    loadCatalog();
     subscribe();
   }
 
@@ -302,6 +303,127 @@
       });
 
       host.appendChild(div);
+    });
+  }
+
+  /* ---------- categories & products ---------- */
+  var cats = [], prods = [];
+
+  function loadCatalog() {
+    if (window.DEMO_CATS) { cats = window.DEMO_CATS.slice(); prods = window.DEMO_PRODS.slice(); renderCats(); renderProds(); return; }
+    Promise.all([
+      sb.from('thiqa_categories').select('id,name,slug,sort').order('sort', { ascending: true }),
+      sb.from('thiqa_products').select('id,slug,name,category_slug,sort').order('sort', { ascending: true })
+    ]).then(function (r) {
+      cats = r[0].data || [];
+      prods = r[1].data || [];
+      renderCats();
+      renderProds();
+    });
+  }
+
+  function catMsg(t, bad) {
+    var m = $('cat-msg');
+    if (!m) return;
+    m.textContent = t;
+    m.classList.toggle('show', !!t);
+    m.style.color = bad ? 'var(--err)' : 'var(--ok)';
+  }
+
+  function renderCats() {
+    var host = $('cat-list');
+    if (!host) return;
+    host.innerHTML = '';
+    $('cat-count').textContent = cats.length ? cats.length + ' قسم' : '';
+
+    if (!cats.length) {
+      host.innerHTML = '<div class="empty">مفيش أقسام. أضف أول قسم من فوق.</div>';
+      return;
+    }
+
+    cats.forEach(function (c) {
+      var count = prods.filter(function (p) { return p.category_slug === c.slug; }).length;
+      var row = document.createElement('div');
+      row.className = 'cat-row';
+      row.innerHTML =
+        '<input class="cat-name-in" value="' + esc(c.name) + '" aria-label="اسم القسم">' +
+        '<span class="cat-n">' + count + ' منتج</span>' +
+        '<button class="del cat-del" type="button">امسح</button>';
+
+      var input = row.querySelector('.cat-name-in');
+      function saveName() {
+        var v = input.value.trim();
+        if (!v || v === c.name) { input.value = c.name; return; }
+        sb.from('thiqa_categories').update({ name: v }).eq('id', c.id).then(function (res) {
+          if (res.error) return catMsg('مش قادرين نغيّر الاسم: ' + res.error.message, true);
+          c.name = v;
+          catMsg('اتغيّر اسم القسم.', false);
+          renderProds();
+        });
+      }
+      input.addEventListener('blur', saveName);
+      input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+
+      row.querySelector('.cat-del').addEventListener('click', function () {
+        if (!confirm('تمسح قسم «' + c.name + '»؟ المنتجات اللي فيه هتبقى غير مصنفة.')) return;
+        sb.from('thiqa_products').update({ category_slug: null }).eq('category_slug', c.slug).then(function () {
+          return sb.from('thiqa_categories').delete().eq('id', c.id);
+        }).then(function (res) {
+          if (res && res.error) return catMsg('مش قادرين نمسح: ' + res.error.message, true);
+          cats = cats.filter(function (x) { return x.id !== c.id; });
+          prods.forEach(function (p) { if (p.category_slug === c.slug) p.category_slug = null; });
+          catMsg('اتمسح القسم.', false);
+          renderCats();
+          renderProds();
+        });
+      });
+
+      host.appendChild(row);
+    });
+  }
+
+  function renderProds() {
+    var host = $('prod-list');
+    if (!host) return;
+    host.innerHTML = '';
+    if (!prods.length) {
+      host.innerHTML = '<div class="empty">مفيش منتجات في قاعدة البيانات.</div>';
+      return;
+    }
+    prods.forEach(function (p) {
+      var row = document.createElement('div');
+      row.className = 'prod-row';
+      var opts = '<option value="">غير مصنف</option>' + cats.map(function (c) {
+        return '<option value="' + esc(c.slug) + '"' + (p.category_slug === c.slug ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+      }).join('');
+      row.innerHTML = '<span class="prod-name">' + esc(p.name) + '</span><select class="cat-sel" aria-label="قسم المنتج">' + opts + '</select>';
+      row.querySelector('.cat-sel').addEventListener('change', function (ev) {
+        var v = ev.target.value || null;
+        sb.from('thiqa_products').update({ category_slug: v }).eq('id', p.id).then(function (res) {
+          if (res.error) return catMsg('مش قادرين نغيّر قسم المنتج: ' + res.error.message, true);
+          p.category_slug = v;
+          catMsg('اتحفظ قسم المنتج.', false);
+          renderCats();
+        });
+      });
+      host.appendChild(row);
+    });
+  }
+
+  var catForm = $('cat-add');
+  if (catForm) {
+    catForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = $('cat-name').value.trim();
+      if (!name) return;
+      var slug = 'cat-' + Math.random().toString(36).slice(2, 8);
+      var sort = cats.length ? Math.max.apply(null, cats.map(function (c) { return c.sort || 0; })) + 1 : 1;
+      sb.from('thiqa_categories').insert({ name: name, slug: slug, sort: sort }).select().then(function (res) {
+        if (res.error) return catMsg('مش قادرين نضيف القسم: ' + res.error.message, true);
+        $('cat-name').value = '';
+        catMsg('اتضاف القسم «' + name + '».', false);
+        loadCatalog();
+      });
     });
   }
 
