@@ -59,7 +59,7 @@ body.dash{padding-bottom:30px}
 .map-tip{
   position:absolute;z-index:5;pointer-events:none;background:#0b1220;border:1px solid var(--line);
   border-radius:12px;padding:8px 11px;font-size:12.5px;box-shadow:0 12px 30px rgba(0,0,0,.5);
-  transform:translate(-50%,-115%);white-space:nowrap;
+  transform:translate(-50%,0);white-space:nowrap;
 }
 .map-tip b{color:var(--gold2)}
 
