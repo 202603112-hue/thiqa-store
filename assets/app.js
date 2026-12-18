@@ -173,6 +173,7 @@
         color: state.color,
         quantity: 1,
         unit_price: p.price,
+        commission: p.commission * 1,
         shipping: ship,
         total: p.price + ship
       };
