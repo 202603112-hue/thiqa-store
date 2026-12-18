@@ -1,0 +1,235 @@
+/* لوحة الطلبات — ثقة ستور */
+(function () {
+  'use strict';
+
+  var sb = window.supabase.createClient(window.SUPA.url, window.SUPA.key);
+  var orders = [];
+  var byGov = {};
+  var maxGov = 1;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var money = function (n) { return Math.round(n).toLocaleString('ar-EG'); };
+
+  /* ---------- auth ---------- */
+  var loginBox = $('login'), app = $('app'), signoutBtn = $('signout');
+  var loginForm = $('login-form'), loginMsg = $('login-msg'), loginBtn = $('login-btn');
+
+  loginForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = $('email').value.trim();
+    if (!email) return;
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'بيبعت...';
+    loginMsg.classList.remove('show');
+    sb.auth.signInWithOtp({
+      email: email,
+      options: { emailRedirectTo: location.origin + location.pathname }
+    }).then(function (res) {
+      loginBtn.disabled = false;
+      loginBtn.textContent = 'ابعتلي لينك الدخول';
+      if (res.error) {
+        loginMsg.textContent = 'مش قادرين نبعت اللينك: ' + res.error.message;
+        loginMsg.classList.add('show');
+        return;
+      }
+      loginMsg.textContent = 'بعتنا لينك دخول على ' + email + '. افتحه من نفس الموبايل.';
+      loginMsg.classList.add('show');
+    });
+  });
+
+  signoutBtn.addEventListener('click', function () {
+    sb.auth.signOut().then(function () { location.reload(); });
+  });
+
+  sb.auth.getSession().then(function (r) {
+    if (r.data && r.data.session) start();
+    else showLogin();
+  });
+
+  sb.auth.onAuthStateChange(function (evt, session) {
+    if (session) start();
+    else showLogin();
+  });
+
+  function showLogin() {
+    loginBox.hidden = false;
+    app.hidden = true;
+    signoutBtn.hidden = true;
+  }
+
+  function start() {
+    loginBox.hidden = true;
+    app.hidden = false;
+    signoutBtn.hidden = false;
+    buildMap();
+    load();
+    subscribe();
+  }
+
+  /* ---------- data ---------- */
+  function load() {
+    sb.from('thiqa_orders')
+      .select('id,created_at,customer_name,phone,governorate,address,product_name,size,color,quantity,unit_price,shipping,total,status')
+      .order('created_at', { ascending: false })
+      .limit(300)
+      .then(function (res) {
+        if (res.error) {
+          $('orders').innerHTML = '<div class="empty">مش قادرين نجيب الطلبات: ' + res.error.message + '</div>';
+          return;
+        }
+        orders = res.data || [];
+        renderAll();
+      });
+  }
+
+  function subscribe() {
+    sb.channel('thiqa-orders-live')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'thiqa_orders' }, function (payload) {
+        var row = payload.new;
+        orders.unshift(row);
+        renderAll(row.id);
+      })
+      .subscribe();
+  }
+
+  function isToday(iso) {
+    var d = new Date(iso);
+    var n = new Date();
+    return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+  }
+
+  function renderAll(newId) {
+    var total = 0, today = 0, todayCount = 0;
+    byGov = {};
+    orders.forEach(function (o) {
+      var t = Number(o.total) || 0;
+      total += t;
+      if (isToday(o.created_at)) { today += t; todayCount++; }
+      var g = o.governorate || 'غير محدد';
+      if (!byGov[g]) byGov[g] = { count: 0, money: 0 };
+      byGov[g].count++;
+      byGov[g].money += t;
+    });
+    var count = orders.length;
+    var avg = count ? total / count : 0;
+
+    animateTo($('k-total'), total);
+    animateTo($('k-today'), today);
+    animateTo($('k-avg'), avg);
+    $('k-count').textContent = count + ' طلب';
+    $('k-today-count').textContent = todayCount + ' طلب النهارده';
+
+    if (count) {
+      var last = orders[0];
+      $('k-last').textContent = money(last.total) + ' ج.م';
+      $('k-last-gov').textContent = (last.governorate || '') + ' · ' + (last.product_name || '');
+      if (newId) { $('k-total').closest('.kpi').classList.add('bump'); setTimeout(function () { $('k-total').closest('.kpi').classList.remove('bump'); }, 650); }
+    }
+
+    paintMap();
+    renderOrders(newId);
+    $('list-count').textContent = count ? count + ' طلب' : '';
+  }
+
+  /* number count-up */
+  function animateTo(node, value) {
+    var from = Number(node.dataset.v || 0);
+    node.dataset.v = value;
+    var t0 = performance.now(), dur = 700;
+    function step(t) {
+      var k = Math.min(1, (t - t0) / dur);
+      var e = 1 - Math.pow(1 - k, 3);
+      node.textContent = money(from + (value - from) * e);
+      if (k < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  /* ---------- map ---------- */
+  var mapBox, tip;
+  function buildMap() {
+    mapBox = $('map-box');
+    tip = $('map-tip');
+    if (mapBox.dataset.built) return;
+    mapBox.innerHTML = window.EGYPT_SVG;
+    mapBox.dataset.built = '1';
+    Array.prototype.forEach.call(mapBox.querySelectorAll('path'), function (p) {
+      var name = p.getAttribute('data-gov');
+      p.addEventListener('mouseenter', function () { showTip(p, name); });
+      p.addEventListener('mouseleave', hideTip);
+      p.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        showTip(p, name);
+        Array.prototype.forEach.call(mapBox.querySelectorAll('path.on'), function (x) { x.classList.remove('on'); });
+        p.classList.add('on');
+      });
+    });
+    document.addEventListener('click', function () { hideTip(); });
+  }
+
+  function paintMap() {
+    if (!mapBox) return;
+    maxGov = 1;
+    Object.keys(byGov).forEach(function (g) { if (byGov[g].count > maxGov) maxGov = byGov[g].count; });
+    Array.prototype.forEach.call(mapBox.querySelectorAll('path'), function (p) {
+      var name = p.getAttribute('data-gov');
+      var d = byGov[name];
+      p.classList.remove('l1', 'l2', 'l3', 'l4', 'hot');
+      if (d && d.count) {
+        var r = d.count / maxGov;
+        var lvl = r > 0.75 ? 'l4' : r > 0.45 ? 'l3' : r > 0.2 ? 'l2' : 'l1';
+        p.classList.add(lvl);
+        if (d.count === maxGov) p.classList.add('hot');
+      }
+      var t = p.querySelector('title');
+      if (t) t.textContent = name + ' — ' + ((d && d.count) || 0) + ' طلب';
+    });
+  }
+
+  function showTip(pathEl, name) {
+    var d = byGov[name] || { count: 0, money: 0 };
+    tip.innerHTML = '<b>' + name + '</b><br>' + d.count + ' طلب · ' + money(d.money) + ' ج.م';
+    var r = pathEl.getBoundingClientRect();
+    var host = mapBox.parentNode.getBoundingClientRect();
+    tip.style.left = (r.left - host.left + r.width / 2) + 'px';
+    tip.style.top = (r.top - host.top + 6) + 'px';
+    tip.hidden = false;
+  }
+  function hideTip() { if (tip) tip.hidden = true; }
+
+  /* ---------- orders list ---------- */
+  function renderOrders(newId) {
+    var host = $('orders');
+    if (!orders.length) {
+      host.innerHTML = '<div class="empty">لسه مفيش طلبات. أول ما حد يطلب هتلاقيه هنا على طول.</div>';
+      return;
+    }
+    host.innerHTML = '';
+    orders.forEach(function (o) {
+      var div = document.createElement('div');
+      div.className = 'order' + (o.id === newId ? ' new' : '');
+      var when = new Date(o.created_at);
+      var hh = String(when.getHours()).padStart(2, '0') + ':' + String(when.getMinutes()).padStart(2, '0');
+      var day = isToday(o.created_at) ? 'النهارده ' + hh : when.toLocaleDateString('ar-EG') + ' ' + hh;
+      div.innerHTML =
+        '<div class="o-name">' + esc(o.customer_name) + '</div>' +
+        '<div class="o-total">' + money(o.total) + ' ج.م</div>' +
+        '<div class="o-meta">' + esc(o.phone) + ' · ' + esc(o.governorate) + ' · ' + day + '</div>' +
+        '<div class="o-line">' +
+          '<span class="tag">' + esc(o.product_name) + '</span>' +
+          '<span>مقاس: ' + esc(o.size) + '</span>' +
+          '<span>لون: ' + esc(o.color) + '</span>' +
+          '<span>شحن: ' + money(o.shipping) + ' ج.م</span>' +
+          '<span>المنتج: ' + money(o.unit_price) + ' ج.م</span>' +
+        '</div>' +
+        '<div class="o-addr">' + esc(o.address) + '</div>';
+      host.appendChild(div);
+    });
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+})();
