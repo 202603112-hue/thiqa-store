@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
-<link rel="stylesheet" href="assets/dashboard.css?v=9">
+<link rel="stylesheet" href="assets/dashboard.css?v=10">
 </head>
 <body class="dash">
 
@@ -87,9 +87,34 @@
 
   <section class="panel">
     <div class="panel-head">
-      <h2>المنتجات وأقسامها</h2>
-      <span class="muted">غيّر قسم أي منتج من القائمة</span>
+      <h2>المنتجات</h2>
+      <button class="add-btn" id="prod-new" type="button">+ منتج جديد</button>
     </div>
+
+    <form class="prod-form" id="prod-form" hidden>
+      <input type="hidden" id="pf-id">
+      <div class="field"><label for="pf-name">اسم المنتج</label><input id="pf-name" type="text" placeholder="مثال: شنطة كتف جلد"></div>
+      <div class="two">
+        <div class="field"><label for="pf-price">السعر (جنيه)</label><input id="pf-price" type="number" inputmode="decimal" min="0" placeholder="0"></div>
+        <div class="field"><label for="pf-comm">عمولتك (جنيه)</label><input id="pf-comm" type="number" inputmode="decimal" min="0" placeholder="0"></div>
+      </div>
+      <div class="field"><label for="pf-cat">القسم</label><select id="pf-cat"></select></div>
+      <div class="field"><label for="pf-desc">وصف قصير</label><textarea id="pf-desc" placeholder="سطر أو سطرين عن المنتج"></textarea></div>
+      <div class="field"><label for="pf-sizes">المقاسات (بينهم فاصلة — سيبه فاضي لو مفيش مقاسات)</label><input id="pf-sizes" type="text" placeholder="M, L, XL, 2XL"></div>
+      <div class="field"><label for="pf-colors">الألوان (اسم:كود اللون، بينهم فاصلة)</label><input id="pf-colors" type="text" placeholder="أسود:#14181d, بيج:#d9c7a7"></div>
+      <div class="field">
+        <label for="pf-images">صور المنتج (تقدر تختار أكتر من صورة)</label>
+        <input id="pf-images" type="file" accept="image/*" multiple>
+        <div class="pf-thumbs" id="pf-thumbs"></div>
+      </div>
+      <label class="pf-check"><input id="pf-active" type="checkbox" checked> ظاهر في المتجر</label>
+      <div class="pf-actions">
+        <button class="submit pf-save" type="submit" id="pf-save">حفظ المنتج</button>
+        <button class="ghost" type="button" id="pf-cancel">إلغاء</button>
+      </div>
+      <div class="err-msg" id="pf-msg"></div>
+    </form>
+
     <div class="prod-list" id="prod-list"></div>
   </section>
 
@@ -117,6 +142,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="assets/data.js"></script>
 <script src="assets/map.js"></script>
-<script src="assets/dashboard.js?v=9"></script>
+<script src="assets/dashboard.js?v=10"></script>
 </body>
 </html>
