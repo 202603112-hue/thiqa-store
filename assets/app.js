@@ -313,11 +313,14 @@
     var slow = conn.saveData === true || /(^|-)2g$/.test(String(conn.effectiveType || ''));
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (slow || reduce) return;                 /* keep the still poster */
-    v.hidden = false;
+    v.addEventListener('playing', function () { v.hidden = false; }, { once: true });
     v.addEventListener('error', function () { v.hidden = true; }, { once: true });
+    v.addEventListener('canplay', function () {
+      var pr = v.play();
+      if (pr && pr.catch) pr.catch(function () { /* keep poster */ });
+    }, { once: true });
     v.src = 'banner.mp4';
-    var p = v.play();
-    if (p && p.catch) p.catch(function () { v.hidden = true; });
+    v.load();
   }
 
   Promise.all([
