@@ -380,6 +380,11 @@
 
       host.appendChild(row);
     });
+
+    var sel = document.getElementById('pf-cat');
+    if (sel && sel.closest('#prod-form') && !document.getElementById('prod-form').hidden) {
+      fillCatSelect(sel, sel.value);
+    }
   }
 
   /* ---------- products manager ---------- */
@@ -410,7 +415,8 @@
   }
 
   function fillCatSelect(sel, value) {
-    sel.innerHTML = '<option value="">غير مصنف</option>' + cats.map(function (c) {
+    var list = (cats && cats.length) ? cats : (window.DEMO_CATS || []);
+    sel.innerHTML = '<option value="">غير مصنف</option>' + list.map(function (c) {
       return '<option value="' + esc(c.slug) + '"' + (value === c.slug ? ' selected' : '') + '>' + esc(c.name) + '</option>';
     }).join('');
   }
