@@ -428,8 +428,8 @@
     $('pf-colors').value = p ? colorsToText(p.colors) : '';
     $('pf-active').checked = p ? (p.active !== false) : true;
     fillCatSelect($('pf-cat'), p ? (p.category_slug || '') : '');
-    $('pf-form').hidden = false;
-    $('pf-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('prod-form').hidden = false;
+    $('prod-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function renderThumbs(existing) {
@@ -491,7 +491,7 @@
   var prodForm = $('prod-form');
   if (prodForm) {
     $('prod-new').addEventListener('click', function () { openForm(null); });
-    $('pf-cancel').addEventListener('click', function () { $('pf-form').hidden = true; pfMsg('', false); });
+    $('pf-cancel').addEventListener('click', function () { $('prod-form').hidden = true; pfMsg('', false); });
 
     $('pf-images').addEventListener('change', function (ev) {
       var files = Array.prototype.slice.call(ev.target.files || []);
@@ -559,7 +559,7 @@
         btn.textContent = 'حفظ المنتج';
         if (res && res.error) return pfMsg('مش قادرين نحفظ المنتج: ' + res.error.message, true);
         pfMsg('اتحفظ المنتج. هيظهر في المتجر تحت قسمه.', false);
-        $('pf-form').hidden = true;
+        $('prod-form').hidden = true;
         loadCatalog();
       }).catch(function (e) {
         btn.disabled = false;
