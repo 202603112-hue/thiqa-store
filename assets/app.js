@@ -305,6 +305,21 @@
     host.innerHTML = '<div class="empty-store">' + msg + '</div>';
   }
 
+  /* ---------- header banner video (progressive, phone-friendly) ---------- */
+  function startBanner() {
+    var v = document.getElementById('heroBanner');
+    if (!v) return;
+    var conn = navigator.connection || {};
+    var slow = conn.saveData === true || /(^|-)2g$/.test(String(conn.effectiveType || ''));
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (slow || reduce) return;                 /* keep the still poster */
+    v.hidden = false;
+    v.addEventListener('error', function () { v.hidden = true; }, { once: true });
+    v.src = 'banner.mp4';
+    var p = v.play();
+    if (p && p.catch) p.catch(function () { v.hidden = true; });
+  }
+
   Promise.all([
     api('thiqa_categories?select=name,slug,sort&order=sort.asc'),
     api('thiqa_products?select=slug,name,price,commission,description,colors,sizes,images,category_slug,sort&active=eq.true&order=sort.asc')
