@@ -313,7 +313,7 @@
     if (window.DEMO_CATS) { cats = window.DEMO_CATS.slice(); prods = window.DEMO_PRODS.slice(); renderCats(); renderProds(); return; }
     Promise.all([
       sb.from('thiqa_categories').select('id,name,slug,sort').order('sort', { ascending: true }),
-      sb.from('thiqa_products').select('id,slug,name,category_slug,sort').order('sort', { ascending: true })
+      sb.from('thiqa_products').select('id,slug,name,price,commission,description,colors,sizes,images,category_slug,active,sort').order('sort', { ascending: true })
     ]).then(function (r) {
       cats = r[0].data || [];
       prods = r[1].data || [];
@@ -382,35 +382,194 @@
     });
   }
 
+  /* ---------- products manager ---------- */
+  var pendingFiles = [];
+
+  function parseColors(v) {
+    return v.split(',').map(function (part) {
+      var bits = part.split(':');
+      var name = (bits[0] || '').trim();
+      var hex = (bits[1] || '').trim() || '#888888';
+      return name ? { name: name, hex: hex } : null;
+    }).filter(Boolean);
+  }
+  function colorsToText(arr) {
+    return (arr || []).map(function (c) { return c.name + ':' + (c.hex || '#888888'); }).join(', ');
+  }
+  function sizesToText(arr) { return (arr || []).join(', '); }
+  function parseSizes(v) {
+    return v.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+
+  function pfMsg(t, bad) {
+    var m = $('pf-msg');
+    if (!m) return;
+    m.textContent = t;
+    m.classList.toggle('show', !!t);
+    m.style.color = bad ? 'var(--err)' : 'var(--ok)';
+  }
+
+  function fillCatSelect(sel, value) {
+    sel.innerHTML = '<option value="">غير مصنف</option>' + cats.map(function (c) {
+      return '<option value="' + esc(c.slug) + '"' + (value === c.slug ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+    }).join('');
+  }
+
+  function openForm(p) {
+    pendingFiles = [];
+    $('pf-thumbs').innerHTML = '';
+    pfMsg('', false);
+    $('pf-id').value = p ? p.id : '';
+    $('pf-name').value = p ? p.name : '';
+    $('pf-price').value = p ? p.price : '';
+    $('pf-comm').value = p ? p.commission : '';
+    $('pf-desc').value = p ? (p.description || '') : '';
+    $('pf-sizes').value = p ? sizesToText(p.sizes) : '';
+    $('pf-colors').value = p ? colorsToText(p.colors) : '';
+    $('pf-active').checked = p ? (p.active !== false) : true;
+    fillCatSelect($('pf-cat'), p ? (p.category_slug || '') : '');
+    $('pf-form').hidden = false;
+    $('pf-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderThumbs(existing) {
+    var host = $('pf-thumbs');
+    host.innerHTML = '';
+    (existing || []).forEach(function (src) {
+      var d = document.createElement('div');
+      d.className = 'pf-thumb';
+      d.innerHTML = '<img src="' + esc(src) + '" alt=""><button type="button" class="pf-x">×</button>';
+      d.querySelector('.pf-x').addEventListener('click', function () {
+        d.remove();
+      });
+      host.appendChild(d);
+    });
+  }
+
   function renderProds() {
     var host = $('prod-list');
     if (!host) return;
     host.innerHTML = '';
     if (!prods.length) {
-      host.innerHTML = '<div class="empty">مفيش منتجات في قاعدة البيانات.</div>';
+      host.innerHTML = '<div class="empty">مفيش منتجات. اضغط «+ منتج جديد».</div>';
       return;
     }
     prods.forEach(function (p) {
+      var cat = cats.filter(function (c) { return c.slug === p.category_slug; })[0];
       var row = document.createElement('div');
       row.className = 'prod-row';
-      var opts = '<option value="">غير مصنف</option>' + cats.map(function (c) {
-        return '<option value="' + esc(c.slug) + '"' + (p.category_slug === c.slug ? ' selected' : '') + '>' + esc(c.name) + '</option>';
-      }).join('');
-      row.innerHTML = '<span class="prod-name">' + esc(p.name) + '</span><select class="cat-sel" aria-label="قسم المنتج">' + opts + '</select>';
-      row.querySelector('.cat-sel').addEventListener('change', function (ev) {
-        var v = ev.target.value || null;
-        sb.from('thiqa_products').update({ category_slug: v }).eq('id', p.id).then(function (res) {
-          if (res.error) return catMsg('مش قادرين نغيّر قسم المنتج: ' + res.error.message, true);
-          p.category_slug = v;
-          catMsg('اتحفظ قسم المنتج.', false);
-          renderCats();
+      row.innerHTML =
+        '<div class="prod-main">' +
+          '<span class="prod-name">' + esc(p.name) + '</span>' +
+          '<span class="prod-sub">' + (cat ? esc(cat.name) : 'غير مصنف') + ' · ' + money(p.price) + ' ج.م</span>' +
+        '</div>' +
+        '<button class="edit" type="button">تعديل</button>' +
+        '<button class="del" type="button">امسح</button>';
+
+      row.querySelector('.edit').addEventListener('click', function () {
+        sb.from('thiqa_products').select('*').eq('id', p.id).single().then(function (res) {
+          if (res.error) return catMsg('مش قادرين نفتح المنتج: ' + res.error.message, true);
+          var full = res.data;
+          openForm(full);
+          renderThumbs(full.images || []);
         });
       });
+
+      row.querySelector('.del').addEventListener('click', function () {
+        if (!confirm('تمسح منتج «' + p.name + '»؟')) return;
+        sb.from('thiqa_products').delete().eq('id', p.id).then(function (res) {
+          if (res.error) return catMsg('مش قادرين نمسح المنتج: ' + res.error.message, true);
+          catMsg('اتمسح المنتج.', false);
+          loadCatalog();
+        });
+      });
+
       host.appendChild(row);
     });
   }
 
-  var catForm = $('cat-add');
+  var prodForm = $('prod-form');
+  if (prodForm) {
+    $('prod-new').addEventListener('click', function () { openForm(null); });
+    $('pf-cancel').addEventListener('click', function () { $('pf-form').hidden = true; pfMsg('', false); });
+
+    $('pf-images').addEventListener('change', function (ev) {
+      var files = Array.prototype.slice.call(ev.target.files || []);
+      files.forEach(function (f) {
+        pendingFiles.push(f);
+        var d = document.createElement('div');
+        d.className = 'pf-thumb';
+        var url = URL.createObjectURL(f);
+        d.innerHTML = '<img src="' + url + '" alt=""><button type="button" class="pf-x">×</button>';
+        d.querySelector('.pf-x').addEventListener('click', function () {
+          pendingFiles = pendingFiles.filter(function (x) { return x !== f; });
+          d.remove();
+        });
+        $('pf-thumbs').appendChild(d);
+      });
+      ev.target.value = '';
+    });
+
+    prodForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var name = $('pf-name').value.trim();
+      var price = Number($('pf-price').value || 0);
+      var comm = Number($('pf-comm').value || 0);
+      if (name.length < 2) return pfMsg('اكتب اسم المنتج.', true);
+      if (!(price > 0)) return pfMsg('اكتب سعر المنتج.', true);
+
+      var btn = $('pf-save');
+      btn.disabled = true;
+      btn.textContent = 'بيحفظ...';
+
+      var keep = Array.prototype.map.call($('pf-thumbs').querySelectorAll('img'), function (im) {
+        return im.getAttribute('src');
+      }).filter(function (src) { return src.indexOf('blob:') !== 0; });
+
+      var uploads = pendingFiles.map(function (f, i) {
+        var ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
+        var path = 'p-' + Date.now() + '-' + i + '.' + ext;
+        return sb.storage.from('thiqa-images').upload(path, f, { upsert: false }).then(function (res) {
+          if (res.error) throw res.error;
+          var pub = sb.storage.from('thiqa-images').getPublicUrl(path);
+          return pub.data.publicUrl;
+        });
+      });
+
+      Promise.all(uploads).then(function (urls) {
+        var images = keep.concat(urls);
+        var payload = {
+          name: name,
+          price: price,
+          commission: comm,
+          description: $('pf-desc').value.trim(),
+          sizes: parseSizes($('pf-sizes').value),
+          colors: parseColors($('pf-colors').value),
+          images: images,
+          category_slug: $('pf-cat').value || null,
+          active: $('pf-active').checked
+        };
+        var id = $('pf-id').value;
+        var q = id
+          ? sb.from('thiqa_products').update(payload).eq('id', id)
+          : sb.from('thiqa_products').insert(Object.assign({ slug: 'p-' + Math.random().toString(36).slice(2, 9) }, payload));
+        return q;
+      }).then(function (res) {
+        btn.disabled = false;
+        btn.textContent = 'حفظ المنتج';
+        if (res && res.error) return pfMsg('مش قادرين نحفظ المنتج: ' + res.error.message, true);
+        pfMsg('اتحفظ المنتج. هيظهر في المتجر تحت قسمه.', false);
+        $('pf-form').hidden = true;
+        loadCatalog();
+      }).catch(function (e) {
+        btn.disabled = false;
+        btn.textContent = 'حفظ المنتج';
+        pfMsg('فيه مشكلة في رفع الصور: ' + (e && e.message ? e.message : e), true);
+      });
+    });
+  }
+
+  var catForm = $('cat-add');  var catForm = $('cat-add');
   if (catForm) {
     catForm.addEventListener('submit', function (e) {
       e.preventDefault();
