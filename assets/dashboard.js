@@ -428,6 +428,11 @@
     $('pf-colors').value = p ? colorsToText(p.colors) : '';
     $('pf-active').checked = p ? (p.active !== false) : true;
     fillCatSelect($('pf-cat'), p ? (p.category_slug || '') : '');
+    /* always refresh the list from the database so a new category shows up */
+    sb.from('thiqa_categories').select('id,name,slug,sort').order('sort', { ascending: true }).then(function (res) {
+      if (!res.error && res.data && res.data.length) cats = res.data;
+      fillCatSelect($('pf-cat'), p ? (p.category_slug || '') : '');
+    });
     $('prod-form').hidden = false;
     $('prod-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
