@@ -178,7 +178,6 @@
         color: state.color || '-',
         quantity: 1,
         unit_price: Number(p.price),
-        commission: Number(p.commission) || 0,
         shipping: ship,
         total: Number(p.price) + ship
       };
@@ -307,7 +306,7 @@
 
   Promise.all([
     api('thiqa_categories?select=name,slug,sort&order=sort.asc'),
-    api('thiqa_products?select=slug,name,price,commission,description,colors,sizes,images,category_slug,sort&active=eq.true&order=sort.asc')
+    api('thiqa_products?select=slug,name,price,description,colors,sizes,images,category_slug,sort&active=eq.true&order=sort.asc')
   ]).then(function (res) {
     render(res[0], res[1]);
   }).catch(function (e) {
