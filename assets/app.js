@@ -25,6 +25,12 @@
     return null;
   }
 
+  /* منتجات السعر بتاعها شامل الشحن — مفيش شحن بيتضاف عليها */
+  var SHIP_INCLUDED = { 'jacket-leather': true };
+  function shipIncluded(p) {
+    return !!(p && p.slug && SHIP_INCLUDED[String(p.slug).toLowerCase()] === true);
+  }
+
   function buildProduct(p, index) {
     var sec = el('section', 'product');
     sec.id = p.slug;
@@ -68,7 +74,8 @@
     sec.appendChild(gal);
 
     var info = el('div', 'p-info');
-    info.appendChild(el('div', 'price', '<b>' + money(p.price) + '</b><span>+ الشحن حسب المحافظة</span>'));
+    var inc = shipIncluded(p);
+    info.appendChild(el('div', 'price', '<b>' + money(p.price) + '</b><span>' + (inc ? 'السعر شامل الشحن' : '+ الشحن حسب المحافظة') + '</span>'));
     if (p.description) info.appendChild(el('p', 'p-desc', p.description));
 
     var state = { color: '', size: '' };
@@ -120,11 +127,11 @@
       '<div class="field"><label for="g-' + p.slug + '">المحافظة</label><select id="g-' + p.slug + '" name="gov"><option value="">اختار المحافظة</option></select></div>' +
       '<div class="field"><label for="a-' + p.slug + '">العنوان بالتفصيل</label><textarea id="a-' + p.slug + '" name="address" placeholder="المدينة، الشارع، رقم العمارة، الدور، علامة مميزة"></textarea></div>' +
       '<div class="summary">' +
-        '<div class="row"><span>سعر المنتج</span><span>' + money(p.price) + '</span></div>' +
-        '<div class="row"><span>الشحن</span><span class="ship">—</span></div>' +
+        '<div class="row"><span>' + (inc ? 'سعر المنتج (شامل الشحن)' : 'سعر المنتج') + '</span><span>' + money(p.price) + '</span></div>' +
+        '<div class="row"><span>الشحن</span><span class="ship">' + (inc ? 'مشمول' : '—') + '</span></div>' +
         '<div class="row total"><span>الإجمالي</span><b class="total-v">' + money(p.price) + '</b></div>' +
       '</div>' +
-      '<div class="ship-note">الشحن ٨٠ ج.م للقاهرة والجيزة والإسكندرية والدلتا والقناة، و٩٠ ج.م لباقي المحافظات.</div>' +
+      '<div class="ship-note">' + (inc ? 'السعر شامل الشحن لكل المحافظات — مفيش أي مبلغ بيتضاف.' : 'الشحن ٨٠ ج.م للقاهرة والجيزة والإسكندرية والدلتا والقناة، و٩٠ ج.م لباقي المحافظات.') + '</div>' +
       '<button class="submit" type="submit">تأكيد الطلب</button>' +
       '<div class="err-msg"></div>';
 
@@ -132,7 +139,7 @@
     window.GOVS.forEach(function (g) {
       var o = document.createElement('option');
       o.value = g.name;
-      o.textContent = g.name + ' — ' + g.ship + ' ج.م شحن';
+      o.textContent = inc ? g.name : (g.name + ' — ' + g.ship + ' ج.م شحن');
       govSel.appendChild(o);
     });
 
@@ -141,6 +148,7 @@
     var errEl = form.querySelector('.err-msg');
 
     function refresh() {
+      if (inc) { shipEl.textContent = 'مشمول'; totalEl.textContent = money(p.price); return; }
       var s = shipFor(govSel.value);
       shipEl.textContent = s === null ? '—' : money(s);
       totalEl.textContent = money(Number(p.price) + (s || 0));
@@ -161,12 +169,12 @@
 
       if (name.length < 3) { form.querySelector('input[name=name]').closest('.field').classList.add('bad'); return showErr('اكتب الاسم بالكامل.'); }
       if (!/^01[0-9]{9}$/.test(phone)) { form.querySelector('input[name=phone]').closest('.field').classList.add('bad'); return showErr('رقم الموبايل لازم يبقى ١١ رقم ويبدأ بـ 01.'); }
-      if (!gov) { govSel.closest('.field').classList.add('bad'); return showErr('اختار المحافظة عشان نحسب الشحن.'); }
+      if (!gov) { govSel.closest('.field').classList.add('bad'); return showErr(inc ? 'اختار المحافظة.' : 'اختار المحافظة عشان نحسب الشحن.'); }
       if (addr.length < 8) { form.querySelector('textarea[name=address]').closest('.field').classList.add('bad'); return showErr('اكتب العنوان بالتفصيل (المدينة والشارع ورقم العمارة).'); }
       if (colors.length && !state.color) return showErr('اختار اللون.');
       if (sizes.length && !state.size) return showErr('اختار المقاس.');
 
-      var ship = shipFor(gov);
+      var ship = inc ? 0 : shipFor(gov);
       var body = {
         customer_name: name,
         phone: phone,
@@ -179,7 +187,7 @@
         quantity: 1,
         unit_price: Number(p.price),
         shipping: ship,
-        total: Number(p.price) + ship
+        total: Number(p.price) + (ship || 0)
       };
 
       var btn = form.querySelector('.submit');
@@ -374,3 +382,4 @@
     fail('مش قادرين نحمّل المنتجات دلوقتي. جرّب تحدّث الصفحة.');
   });
 })();
+
