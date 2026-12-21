@@ -153,7 +153,7 @@
 
       <div class="order-card" id="order">
         <h2>اطلب ببياناتك</h2>
-        <p class="hint">اكتب اسمك ورقمك والمحافظة، وهنكلمك لتأكيد الطلب والعنوان.</p>
+        <p class="hint">اكتب اسمك ورقمك والمحافظة والعنوان بالتفصيل، وهنكلمك لتأكيد الطلب.</p>
         <form id="orderForm" novalidate>
           <div class="field">
             <label for="fName">الاسم</label>
@@ -166,6 +166,10 @@
           <div class="field">
             <label for="fGov">المحافظة</label>
             <select id="fGov" name="gov"><option value="">اختار المحافظة</option></select>
+          </div>
+          <div class="field">
+            <label for="fAddress">العنوان بالتفصيل</label>
+            <textarea id="fAddress" name="address" rows="2" required placeholder="الشارع + رقم العمارة + الدور + الشقة / علامة مميزة"></textarea>
           </div>
           <div class="total-line" id="totalLine">
             <span>الشحن <b id="shipVal">0</b> ج.م · الإجمالي <b id="totalVal">270</b> ج.م</span>
@@ -288,10 +292,13 @@
     var name = form.querySelector('input[name=name]').value.trim();
     var phone = form.querySelector('input[name=phone]').value.replace(/[\s\-()]/g, '');
     var gov = govSel.value;
+    var addrEl = document.getElementById('fAddress');
+    var addr = addrEl.value.trim().replace(/\s+/g, ' ');
 
     if (name.length < 3) { form.querySelector('input[name=name]').closest('.field').classList.add('bad'); return showErr('اكتب الاسم بالكامل.'); }
     if (!/^01[0-9]{9}$/.test(phone)) { form.querySelector('input[name=phone]').closest('.field').classList.add('bad'); return showErr('رقم الموبايل لازم يبقى ١١ رقم ويبدأ بـ 01.'); }
     if (!gov) { govSel.closest('.field').classList.add('bad'); return showErr('اختار المحافظة.'); }
+    if (addr.length < 10) { addrEl.closest('.field').classList.add('bad'); addrEl.focus(); return showErr('اكتب العنوان بالتفصيل: الشارع ورقم العمارة والدور والشقة.'); }
 
     var ship = SHIP[gov] || 0;
 
@@ -299,7 +306,7 @@
       customer_name: name,
       phone: phone,
       governorate: gov,
-      address: 'يتحدد في مكالمة التأكيد',
+      address: addr,
       product_slug: SLUG,
       product_name: NAME,
       size: '-',
