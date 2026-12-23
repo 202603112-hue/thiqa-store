@@ -90,6 +90,9 @@
     .order-card{margin-top:0}
     .wa-btn{font-size:18px;padding:18px}
   }
+  .field.bad input,.field.bad select,.field.bad textarea{border-color:#e0555f;box-shadow:0 0 0 3px rgba(224,85,95,.14)}
+  .chips.bad{outline:2px solid #e0555f;outline-offset:3px;border-radius:14px}
+  .req{color:#e0555f;font-weight:800}
 </style>
 </head>
 <body>
@@ -135,14 +138,14 @@
         <li>مقاسات: L، XL، 2XL، 3XL</li>
       </ul>
 
-      <div class="opt-label"><b>اللون</b></div>
+      <div class="opt-label"><b>اللون</b><b style="font-weight:600;color:var(--muted)">مطلوب <span class="req">*</span></b></div>
       <div class="chips" id="colors">
         <button class="chip" type="button" data-color="أسود"><span class="sw" style="background:#14181d"></span>أسود</button>
         <button class="chip" type="button" data-color="بني"><span class="sw" style="background:#6b4a2f"></span>بني</button>
         <button class="chip" type="button" data-color="برجندي"><span class="sw" style="background:#7a2233"></span>برجندي</button>
       </div>
 
-      <div class="opt-label"><b>المقاس</b><b style="font-weight:600;color:var(--muted)">اختار مقاسك</b></div>
+      <div class="opt-label"><b>المقاس</b><b style="font-weight:600;color:var(--muted)">اختار مقاسك · مطلوب <span class="req">*</span></b></div>
       <div class="chips" id="sizes">
         <button class="chip" type="button" data-size="L">L</button>
         <button class="chip" type="button" data-size="XL">XL</button>
@@ -257,7 +260,7 @@
   /* ---------- whatsapp message ---------- */
   function waLink() {
     var msg = 'أهلاً، عايز أطلب: ' + NAME + '، مقاس ' + (SIZE || 'مش محدد') +
-              '، اللون: ' + (state.color || 'أسود') +
+              '، اللون: ' + (state.color || 'مش محدد') +
               '، السعر: ' + money(PRICE) + ' شامل الشحن.';
     return 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(msg);
   }
@@ -274,11 +277,10 @@
       state.color = btn.getAttribute('data-color');
       Array.prototype.forEach.call(colorBox.children, function (x) { x.classList.remove('on'); });
       btn.classList.add('on');
+      colorBox.classList.remove('bad');
       refreshWa();
     });
   });
-  colorBox.children[0].classList.add('on');
-  state.color = 'أسود';
   refreshWa();
 
   /* ---------- sizes ---------- */
@@ -289,6 +291,7 @@
         SIZE = btn.getAttribute('data-size');
         Array.prototype.forEach.call(sizeBox.children, function (x) { x.classList.remove('on'); });
         btn.classList.add('on');
+        sizeBox.classList.remove('bad');
         refreshWa();
       });
     });
@@ -322,6 +325,12 @@
     var addrEl = document.getElementById('fAddress');
     var addr = addrEl.value.trim().replace(/\s+/g, ' ');
 
+    if (sizeBox) sizeBox.classList.remove('bad');
+    colorBox.classList.remove('bad');
+
+    if (!SIZE) { if (sizeBox) { sizeBox.classList.add('bad'); sizeBox.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return showErr('اختار المقاس الأول — المقاس مطلوب.'); }
+    if (!state.color) { colorBox.classList.add('bad'); colorBox.scrollIntoView({ behavior: 'smooth', block: 'center' }); return showErr('اختار اللون الأول — اللون مطلوب.'); }
+
     if (name.length < 3) { form.querySelector('input[name=name]').closest('.field').classList.add('bad'); return showErr('اكتب الاسم بالكامل.'); }
     if (!/^01[0-9]{9}$/.test(phone)) { form.querySelector('input[name=phone]').closest('.field').classList.add('bad'); return showErr('رقم الموبايل لازم يبقى ١١ رقم ويبدأ بـ 01.'); }
     if (!gov) { govSel.closest('.field').classList.add('bad'); return showErr('اختار المحافظة.'); }
@@ -334,8 +343,8 @@
       address: addr,
       product_slug: 'jacket-leather',
       product_name: NAME,
-      size: SIZE || '-',
-      color: state.color || '-',
+      size: SIZE,
+      color: state.color,
       quantity: 1,
       unit_price: PRICE,
       shipping: 0,
@@ -359,7 +368,7 @@
       if (!r.ok) return r.text().then(function (t) { throw new Error(t); });
       document.getElementById('doneMsg').textContent = 'هنكلمك على ' + phone + ' لتأكيد الطلب والشحن.';
       var doneOrd = document.getElementById('doneOrd');
-      if (doneOrd) doneOrd.textContent = NAME + ' · مقاس ' + SIZE + ' · اللون ' + (state.color || '-');
+      if (doneOrd) doneOrd.textContent = NAME + ' · مقاس ' + SIZE + ' · اللون ' + state.color;
       document.getElementById('done').classList.add('show');
       form.style.display = 'none';
       document.getElementById('done').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -374,5 +383,4 @@
 </script>
 </body>
 </html>
-
 
